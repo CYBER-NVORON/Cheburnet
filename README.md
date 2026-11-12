@@ -1,117 +1,71 @@
-# CheburNet
+# CheburNet 2.0
 
-CheburNet - Windows desktop app на Python 3.11+ и PySide6 для VPN через `sing-box` и Flowseal `zapret-discord-youtube`.
+Компактный VPN-клиент для Windows x64 на Rust и egui. Xray отвечает за VPN, Zapret — за обход DPI. Эти два подключения можно включать независимо.
 
-## Возможности
+## Использование
 
-- VPN-профили: VLESS, VMess, Trojan, Shadowsocks, Hysteria2 URI, импорт `.txt` списков/URL списков и WireGuard `.conf`.
-- WireGuard после импорта хранится внутри профиля, исходный `.conf` больше не нужен.
-- Режимы VPN: `Обычный VPN`, `Туннелирование`, `Выключен`.
-- Zapret: скачивание Flowseal release, выбор своей папки, выбор `.bat` по умолчанию, скрытый прямой запуск `winws.exe`.
-- Тест всех Zapret-конфигов с потоковым добавлением результатов и возможностью остановки.
-- Настройки Zapret: Game filter, IPSet filter, Auto-update check.
-- Автозапуск VPN/Zapret при старте приложения.
-- Автопереключение на другой VPN-профиль, если выбранный не работает.
-- Логи пишутся в `%APPDATA%/CheburNet/logs/cheburnet.log`.
+Запустите `dist\CheburNet.exe`. Для TUN и Zapret нужны права администратора; приложение предложит повышение прав. Закрытие окна завершает собственные процессы Xray и Zapret и восстанавливает прежний системный прокси. Одновременно работает один экземпляр клиента для одной папки данных.
 
-## Режимы
+1. Откройте «Серверы» и нажмите **+** (или **Ctrl+I**).
+2. Вставьте ссылку конфигурации, подписку, список ссылок или WireGuard-конфигурацию.
+3. Выберите сервер и нажмите кнопку подключения на главной. **Ctrl+Enter** включает или выключает VPN; повторное нажатие во время подключения отменяет его.
+4. Zapret настраивается на своей вкладке. Можно скачать Flowseal, выбрать папку и сценарий, проверить сценарии и редактировать пользовательские списки.
 
-- `full_vpn` / Обычный VPN: основной трафик через VPN, direct-исключения из правил идут напрямую.
-- `smart_split` / Туннелирование: YouTube/Discord идут напрямую через Zapret, остальное через VPN.
-- `zapret_only` / Выключен: VPN не запускается; при включенном Zapret YouTube/Discord идут через Zapret.
+**Esc** закрывает импорт, QR-код, переименование или уведомление. Длинные названия сокращаются до доступной ширины.
 
-`DNS protection` включает строгую маршрутизацию DNS в TUN. `Kill switch` дополнительно убирает direct-исключения и принудительно включает strict route.
+## Подключения и маршрутизация
 
-## Запуск из исходников
+- Поддерживаются VLESS (Reality, XHTTP, WebSocket, gRPC), VMess, Trojan, Shadowsocks, Hysteria2 и WireGuard. Импорт подписок понимает текст, Base64 и Clash YAML.
+- Xray и Wintun скачиваются в папку данных CheburNet. Наличие Happ не требуется.
+- TUN направляет трафик приложений через виртуальный адаптер. Если TUN недоступен, клиент сообщает о переходе на системный прокси. Программы, игнорирующие системный прокси, в этом случае работают напрямую.
+- Общие правила можно дополнить настройками отдельного сервера: объединить с общими, использовать только свои или отключить пользовательскую маршрутизацию.
+- Поддерживаются правила Happ из заголовка подписки, Direct / Proxy / Block, GeoIP / GeoSite и списки приложений `.exe`. Разделение по приложениям требует TUN.
+- Пока работает Zapret, обрабатываемые им домены направляются напрямую перед пользовательскими правилами VPN.
+- Защита DNS убирает незашифрованный резервный DNS из конфигурации Xray; в TUN дополнительно включается защита Windows от DNS вне адаптера.
+- Kill Switch включает блокировку исходящего трафика при обнаруженном аварийном завершении Xray. Это не постоянный сетевой фильтр: при ручном отключении или выходе блокировка снимается.
+- Проверка задержки проходит через временный Xray небольшими группами. При отсутствии движка используется TCP-проверка доступности сервера. Это разные измерения.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
-python run.py
-```
+Обновление подписки сохраняет пользовательские названия, избранное и правила отдельных серверов. Неудачное обновление движка сохраняет предыдущую установку; обновление Zapret переносит списки `*-user*` и `*-custom*` из управляемой установки.
 
-Для VPN/TUN и Zapret нужны права администратора. На Windows приложение пытается перезапуститься с UAC автоматически.
+## Данные
 
-## Данные приложения
+По умолчанию: `%APPDATA%\CheburNet`. Для отдельной установки задайте `CHEBURNET_HOME`.
 
 ```text
-%APPDATA%/CheburNet/
-  settings.json
-  profiles.json
-  logs/cheburnet.log
-  generated/singbox_config.json
-  tools/sing-box/
-  tools/zapret/
+settings.json          настройки и подписки
+profiles.json          конфигурации серверов
+*.json.bak             последняя корректная резервная копия
+*.json.corrupt         повреждённый файл, сохранённый при последующей записи
+proxy-backup.json      исходные параметры прокси на время подключения
+generated/             рабочие конфигурации и записи собственных процессов
+tools/xray/            Xray, Wintun, GeoIP и GeoSite
+tools/zapret/          управляемая установка Zapret
 ```
 
-Путь можно переопределить переменной `CHEBURNET_HOME`.
+Настройки записываются через временный файл с последующей заменой. При повреждении основного файла клиент пробует резервную копию. Профили и ссылки подписок содержат секреты: делиться следует исполняемым файлом, а папку данных хранить отдельно.
 
-## Тесты
+## Сборка без установки Rust в Windows
+
+Нужен работающий Docker Desktop с Linux engine:
 
 ```powershell
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
+.\build_docker.ps1
 ```
 
-## Сборка
+Скрипт собирает Windows x64 release с закреплённым `Cargo.lock` и создаёт `dist\CheburNet.exe`. Это один распространяемый файл; движки и данные появятся в пользовательской папке при использовании. Xray, Zapret и их драйверы не включены внутрь EXE.
 
-Сборка Windows x64 делается в onedir-формате:
+## Проверки
 
 ```powershell
-python -m pip install -r requirements-dev.txt
-.\build_scripts\build_exe.ps1
+docker run --rm -v "${PWD}:/workspace" -v cheburnet-cargo-cache:/usr/local/cargo/registry cheburnet-builder cargo test --target x86_64-pc-windows-gnu --tests --no-run --locked
 ```
 
-Результат:
+Полученные Windows-тесты лежат в `target\x86_64-pc-windows-gnu\debug\deps`. Запускайте исполняемые файлы тестов с параметром `--test-threads=1`.
 
-```text
-dist\CheburNet\CheburNet.exe
-```
+Внешние проверки пропускаются по умолчанию и запускаются явно:
 
-`sing-box` и `zapret` не входят в репозиторий и скачиваются приложением в пользовательскую папку данных.
+- `rust_runtime-*.exe xray_starts_routes_local_http_and_cleans_up --ignored --exact`: задайте `CHEBURNET_TEST_XRAY` с путём к движку. Проверяет локальный HTTP, занятый порт, повторное подключение и освобождение ресурсов без VPN-пароля и изменения системного прокси.
+- `rust_runtime-*.exe saved_profiles_reach_https_without_changing_system_proxy --ignored --exact --nocapture`: дополнительно задайте `CHEBURNET_TEST_DATA` с папкой настроек и профилей. Проверяет HTTPS через выбранный сервер и один Hysteria2; исходные файлы и системный прокси не меняются. Требует рабочих VPN-профилей и сети.
+- В тестах библиотеки отдельно доступен `core::proxy_system::tests::restores_original_windows_proxy_values --ignored --exact`: кратковременно меняет HKCU-прокси и проверяет восстановление исходных значений. Запускайте отдельно от работающего клиента.
 
-## Платформы
-
-| Платформа | Статус | Комментарий |
-| --- | --- | --- |
-| Windows x64 | поддерживается | основной релизный вариант |
-| Windows x32 | не поддерживается | PySide6/Qt6 и зависимости ориентированы на 64-bit; отдельная 32-bit сборка сейчас нецелесообразна |
-| Linux x64 | не поддерживается текущей сборкой | нужен отдельный backend для прав, TUN, путей, sing-box и Zapret; текущий Zapret-код запускает Windows `.bat`/`winws.exe` |
-
-PyInstaller не кросс-компилирует: Windows-сборку надо собирать на Windows, Linux-сборку - на Linux.
-
-## Публикация GitHub Release
-
-### Через браузер без GitHub CLI
-
-```powershell
-.\build_scripts\package_release.ps1 -Tag v0.4.0 -Platform windows-x64
-```
-
-Дальше открыть GitHub в браузере:
-
-1. `Releases` -> `Draft a new release`.
-2. Создать tag `v0.4.0`.
-3. Вставить текст из `RELEASE_NOTES.md`.
-4. Загрузить файл `dist\CheburNet-v0.4.0-windows-x64.zip`.
-5. Нажать `Publish release`.
-
-### Через GitHub CLI
-
-Нужны GitHub CLI и авторизация:
-
-```powershell
-winget install --id GitHub.cli -e
-gh auth login
-```
-
-Создать архив и релиз:
-
-```powershell
-.\build_scripts\publish_github_release.ps1 -RepoName Cheburnet -Visibility public -Tag v0.4.0 -Platform windows-x64
-```
-
-Скрипт собирает `dist\CheburNet`, архивирует папку в `dist\CheburNet-v0.4.0-windows-x64.zip`, пушит тег и загружает архив в GitHub Release.
-
-Перед релизом пройти чеклист: [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md).
+Ручная проверка релиза: [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md).
