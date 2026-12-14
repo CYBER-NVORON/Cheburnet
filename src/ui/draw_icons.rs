@@ -1,4 +1,4 @@
-use eframe::egui::{Color32, Painter, Pos2, Rect, Rounding, Stroke, Vec2};
+use eframe::egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, Vec2};
 
 pub struct DrawIcons;
 
@@ -148,7 +148,12 @@ impl DrawIcons {
         let s = size * 0.42;
         let stroke = Stroke::new(1.6_f32, color);
         let rect = Rect::from_center_size(center, Vec2::new(s * 1.5, s * 1.9));
-        painter.rect_stroke(rect, Rounding::same(3.0), stroke);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(3),
+            stroke,
+            eframe::egui::StrokeKind::Middle,
+        );
 
         let y1 = center.y - s * 0.4;
         let y2 = center.y;
@@ -437,7 +442,12 @@ impl DrawIcons {
             Pos2::new(center.x - s, center.y - s * 0.35),
             Pos2::new(center.x + s * 0.35, center.y + s),
         );
-        painter.rect_stroke(front, Rounding::same(1.5), stroke);
+        painter.rect_stroke(
+            front,
+            CornerRadius::same(2),
+            stroke,
+            eframe::egui::StrokeKind::Middle,
+        );
 
         let b_left = center.x - s * 0.35;
         let b_top = center.y - s;
@@ -493,8 +503,9 @@ impl DrawIcons {
                 Pos2::new(center.x - s, center.y - s),
                 Pos2::new(center.x - s + q, center.y - s + q),
             ),
-            Rounding::same(1.0),
+            CornerRadius::same(1),
             stroke,
+            eframe::egui::StrokeKind::Middle,
         );
         // Top-right finder
         painter.rect_stroke(
@@ -502,8 +513,9 @@ impl DrawIcons {
                 Pos2::new(center.x + s - q, center.y - s),
                 Pos2::new(center.x + s, center.y - s + q),
             ),
-            Rounding::same(1.0),
+            CornerRadius::same(1),
             stroke,
+            eframe::egui::StrokeKind::Middle,
         );
         // Bottom-left finder
         painter.rect_stroke(
@@ -511,8 +523,9 @@ impl DrawIcons {
                 Pos2::new(center.x - s, center.y + s - q),
                 Pos2::new(center.x - s + q, center.y + s),
             ),
-            Rounding::same(1.0),
+            CornerRadius::same(1),
             stroke,
+            eframe::egui::StrokeKind::Middle,
         );
         // Bottom-right modules
         painter.rect_filled(
@@ -520,7 +533,7 @@ impl DrawIcons {
                 Pos2::new(center.x + s - q, center.y + s - q),
                 Pos2::new(center.x + s - q * 0.4, center.y + s - q * 0.4),
             ),
-            Rounding::ZERO,
+            CornerRadius::ZERO,
             color,
         );
         painter.rect_filled(
@@ -528,7 +541,7 @@ impl DrawIcons {
                 Pos2::new(center.x + s - q * 0.3, center.y + s - q * 0.3),
                 Pos2::new(center.x + s, center.y + s),
             ),
-            Rounding::ZERO,
+            CornerRadius::ZERO,
             color,
         );
     }

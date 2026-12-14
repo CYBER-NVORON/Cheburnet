@@ -12,9 +12,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
+            VALUE "CompanyName", "CheburNet\0"
             VALUE "FileDescription", "CheburNet VPN client\0"
             VALUE "FileVersion", "2.0.0\0"
             VALUE "InternalName", "cheburnet\0"
+            VALUE "LegalCopyright", "Copyright (c) 2026 CheburNet\0"
             VALUE "OriginalFilename", "CheburNet.exe\0"
             VALUE "ProductName", "CheburNet\0"
             VALUE "ProductVersion", "2.0.0\0"

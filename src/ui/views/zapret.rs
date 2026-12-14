@@ -8,7 +8,7 @@ use crate::ui::widgets::{
     BtnStyle,
 };
 use eframe::egui::{
-    self, Color32, CursorIcon, FontFamily, FontId, Rounding, Sense, Stroke, Ui, Vec2,
+    self, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Sense, Stroke, Ui, Vec2,
 };
 use std::path::{Path, PathBuf};
 
@@ -103,11 +103,11 @@ impl ZapretView {
                 .auto_shrink([false; 2])
                 .show(ui, |ui| {
                     // 1. Script Selection Card
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(
@@ -196,11 +196,11 @@ impl ZapretView {
                     ui.add_space(10.0);
 
                     // 2. Options Card
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(
@@ -327,11 +327,11 @@ impl ZapretView {
                         };
                         let mut items = ZapretService::read_user_list(root, filename);
 
-                        egui::Frame::none()
+                        egui::Frame::NONE
                             .fill(theme.surface)
-                            .rounding(Rounding::same(12.0))
+                            .corner_radius(CornerRadius::same(12))
                             .stroke(Stroke::new(1.0_f32, theme.border))
-                            .inner_margin(12.0)
+                            .inner_margin(12)
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.horizontal(|ui| {
@@ -449,11 +449,11 @@ impl ZapretView {
 
                     if !test_results.is_empty() {
                         ui.add_space(10.0);
-                        egui::Frame::none()
+                        egui::Frame::NONE
                             .fill(theme.surface)
-                            .rounding(Rounding::same(12.0))
+                            .corner_radius(CornerRadius::same(12))
                             .stroke(Stroke::new(1.0_f32, theme.border))
-                            .inner_margin(12.0)
+                            .inner_margin(12)
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.label(
@@ -469,10 +469,10 @@ impl ZapretView {
                                     } else {
                                         Color32::TRANSPARENT
                                     };
-                                    egui::Frame::none()
+                                    egui::Frame::NONE
                                         .fill(row_bg)
-                                        .rounding(Rounding::same(7.0))
-                                        .inner_margin(egui::Margin::symmetric(8.0, 5.0))
+                                        .corner_radius(CornerRadius::same(7))
+                                        .inner_margin(egui::Margin::symmetric(8, 5))
                                         .show(ui, |ui| {
                                             ui.horizontal(|ui| {
                                                 if ui
@@ -543,11 +543,11 @@ impl ZapretView {
                     ui.add_space(10.0);
 
                     // 4. Path info: click path to copy, click folder icon to change directory
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
@@ -651,8 +651,13 @@ fn list_pill(ui: &mut Ui, theme: &Theme, active: bool, label: &str, mut on_click
         act_t,
     );
 
-    ui.painter()
-        .rect(rect, Rounding::same(7.0), bg, Stroke::new(1.0_f32, border));
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(7),
+        bg,
+        Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
+    );
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -694,7 +699,7 @@ mod tests {
                     .exact_width(58.0)
                     .show(ctx, |_| {});
                 egui::CentralPanel::default()
-                    .frame(egui::Frame::none().inner_margin(20.0))
+                    .frame(egui::Frame::NONE.inner_margin(20))
                     .show(ctx, |ui| {
                         let right = ui.max_rect().right();
                         ZapretView::show(

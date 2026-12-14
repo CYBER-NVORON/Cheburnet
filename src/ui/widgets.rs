@@ -1,8 +1,8 @@
 use crate::ui::draw_icons::DrawIcons;
 use crate::ui::theme::Theme;
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, FontFamily, FontId, Margin, Painter, Pos2, Rect, Response,
-    Rounding, Sense, Stroke, Ui, Vec2,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Margin, Painter, Pos2,
+    Rect, Response, Sense, Stroke, Ui, Vec2,
 };
 
 #[derive(Clone, Copy)]
@@ -163,9 +163,10 @@ pub fn animated_button(
     let painter = ui.painter();
     painter.rect(
         draw_rect,
-        Rounding::same(8.0),
+        CornerRadius::same(8),
         fill,
         Stroke::new(1.0_f32, border_col),
+        eframe::egui::StrokeKind::Middle,
     );
 
     if loading {
@@ -232,7 +233,7 @@ pub fn icon_button(
             theme.surface_active.b(),
             (hov_t * 210.0) as u8,
         );
-        painter.rect_filled(draw_rect, Rounding::same(7.0), bg);
+        painter.rect_filled(draw_rect, CornerRadius::same(7), bg);
     }
     let col = lerp_color(normal_col, hover_col, hov_t);
     draw_fn(painter, draw_rect.center(), icon_size, col);
@@ -315,9 +316,10 @@ pub fn header_icon_button(
     let painter = ui.painter();
     painter.rect(
         draw_rect,
-        Rounding::same(8.0),
+        CornerRadius::same(8),
         fill,
         Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
     );
     let ic = if active_pulse && !primary {
         theme.accent
@@ -377,9 +379,10 @@ pub fn styled_text_input(
 
     ui.painter().rect(
         outer_rect,
-        Rounding::same(8.0),
+        CornerRadius::same(8),
         bg_col,
         Stroke::new(1.0_f32 + focus_t * 0.3, border_col),
+        eframe::egui::StrokeKind::Middle,
     );
 
     let left_pad = if with_search_icon { 30.0 } else { 10.0 };
@@ -410,7 +413,7 @@ pub fn styled_text_input(
         egui::TextEdit::singleline(text)
             .id(edit_id)
             .frame(false)
-            .margin(Margin::symmetric(0.0, 2.0))
+            .margin(Margin::symmetric(0, 2))
             .hint_text(egui::RichText::new(hint).color(theme.text_dim)),
     );
 
@@ -475,9 +478,10 @@ pub fn toggle_switch(
     let painter = ui.painter();
     painter.rect(
         rect,
-        Rounding::same(11.0),
+        CornerRadius::same(11),
         track_col,
         Stroke::new(1.0_f32, border_col),
+        eframe::egui::StrokeKind::Middle,
     );
 
     let radius = 7.5;
@@ -520,9 +524,10 @@ pub fn draw_progress_wave(ui: &mut Ui, theme: &Theme, label: &str) {
     let painter = ui.painter();
     painter.rect(
         rect,
-        Rounding::same(8.0),
+        CornerRadius::same(8),
         theme.surface,
         Stroke::new(1.0_f32, theme.accent),
+        eframe::egui::StrokeKind::Middle,
     );
 
     let bar_w = rect.width() * 0.35;
@@ -538,7 +543,7 @@ pub fn draw_progress_wave(ui: &mut Ui, theme: &Theme, label: &str) {
         );
         painter.rect_filled(
             wave_rect,
-            Rounding::same(6.0),
+            CornerRadius::same(6),
             Color32::from_rgba_unmultiplied(155, 138, 251, 45),
         );
     }
@@ -584,7 +589,13 @@ pub fn draw_toast_banner(
     response.on_hover_text(message);
     let painter = ui.painter();
 
-    painter.rect(rect, Rounding::same(9.0), bg, Stroke::new(1.0_f32, accent));
+    painter.rect(
+        rect,
+        CornerRadius::same(9),
+        bg,
+        Stroke::new(1.0_f32, accent),
+        eframe::egui::StrokeKind::Middle,
+    );
     painter.circle_filled(Pos2::new(rect.left() + 14.0, rect.center().y), 3.5, accent);
 
     let close_rect = Rect::from_center_size(
@@ -627,7 +638,7 @@ pub fn draw_toast_banner(
         } else {
             Color32::from_rgba_unmultiplied(255, 255, 255, 18)
         };
-        painter.rect_filled(btn_rect, Rounding::same(5.0), btn_bg);
+        painter.rect_filled(btn_rect, CornerRadius::same(5), btn_bg);
         painter.text(
             btn_rect.center(),
             Align2::CENTER_CENTER,

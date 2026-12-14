@@ -10,8 +10,8 @@ use crate::ui::widgets::{
     lerp_color, styled_text_input, BtnStyle,
 };
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, FontFamily, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui,
-    Vec2,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Pos2, Rect, Sense, Stroke,
+    Ui, Vec2,
 };
 use qrcode::{Color as QrColor, QrCode};
 use std::collections::HashSet;
@@ -116,11 +116,11 @@ impl ServersView {
 
             // Unified Smart Import Modal
             if *show_import_modal {
-                egui::Frame::none()
+                egui::Frame::NONE
                     .fill(theme.surface_hover)
-                    .rounding(Rounding::same(12.0))
+                    .corner_radius(CornerRadius::same(12))
                     .stroke(Stroke::new(1.0_f32, theme.accent))
-                    .inner_margin(14.0)
+                    .inner_margin(14)
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(egui::RichText::new("Добавить сервер или подписку").strong().color(theme.text_main));
@@ -155,11 +155,11 @@ impl ServersView {
                         );
 
                         ui.add_space(8.0);
-                        egui::Frame::none()
+                        egui::Frame::NONE
                             .fill(theme.input_bg)
-                            .rounding(Rounding::same(8.0))
+                            .corner_radius(CornerRadius::same(8))
                             .stroke(Stroke::new(1.0_f32, theme.border))
-                            .inner_margin(8.0)
+                            .inner_margin(8)
                             .show(ui, |ui| {
                                 ui.add(
                                     egui::TextEdit::multiline(import_text_input)
@@ -314,11 +314,11 @@ impl ServersView {
 
                     let is_renaming_this_sub = *renaming_sub_idx == Some(sub_idx);
 
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
@@ -452,10 +452,10 @@ impl ServersView {
                                 let ratio = (used as f32 / sub.total_bytes as f32).clamp(0.0, 1.0);
                                 let bar_w = ui.available_width();
                                 let (bar_rect, _) = ui.allocate_exact_size(Vec2::new(bar_w, 3.0), Sense::hover());
-                                ui.painter().rect_filled(bar_rect, Rounding::same(1.5), theme.surface_active);
+                                ui.painter().rect_filled(bar_rect, CornerRadius::same(2), theme.surface_active);
                                 let fill_col = if ratio > 0.9 { theme.red } else if ratio > 0.75 { theme.amber } else { theme.accent };
                                 let fill_rect = Rect::from_min_size(bar_rect.min, Vec2::new(bar_w * ratio, 3.0));
-                                ui.painter().rect_filled(fill_rect, Rounding::same(1.5), fill_col);
+                                ui.painter().rect_filled(fill_rect, CornerRadius::same(2), fill_col);
                             }
 
                             ui.add_space(8.0);
@@ -599,7 +599,7 @@ impl ServersView {
                     let (bg_rect, bg_resp) = ui.allocate_exact_size(screen.size(), Sense::click());
                     ui.painter().rect_filled(
                         bg_rect,
-                        Rounding::ZERO,
+                        CornerRadius::ZERO,
                         Color32::from_rgba_unmultiplied(5, 8, 14, 195),
                     );
                     if bg_resp.clicked() {
@@ -614,11 +614,11 @@ impl ServersView {
                 .fixed_pos(card_pos)
                 .show(ui.ctx(), |ui| {
                     ui.set_width(card_w);
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(14.0))
+                        .corner_radius(CornerRadius::same(14))
                         .stroke(Stroke::new(1.0_f32, theme.accent))
-                        .inner_margin(16.0)
+                        .inner_margin(16)
                         .show(ui, |ui| {
                             ui.vertical_centered(|ui| {
                                 ui.horizontal(|ui| {
@@ -665,7 +665,7 @@ impl ServersView {
                                         ui.allocate_exact_size(Vec2::splat(qr_px), Sense::hover());
                                     ui.painter().rect_filled(
                                         qr_rect,
-                                        Rounding::same(10.0),
+                                        CornerRadius::same(10),
                                         Color32::WHITE,
                                     );
 
@@ -682,7 +682,7 @@ impl ServersView {
                                                 );
                                                 ui.painter().rect_filled(
                                                     mrect,
-                                                    Rounding::ZERO,
+                                                    CornerRadius::ZERO,
                                                     Color32::from_rgb(12, 16, 24),
                                                 );
                                             }
@@ -789,11 +789,11 @@ fn render_server_item(
     on_copied_link: &mut impl FnMut(),
 ) {
     if renaming_profile_id.as_deref() == Some(&p.id) {
-        egui::Frame::none()
+        egui::Frame::NONE
             .fill(theme.surface_hover)
-            .rounding(Rounding::same(9.0))
+            .corner_radius(CornerRadius::same(9))
             .stroke(Stroke::new(1.0_f32, theme.accent))
-            .inner_margin(egui::Margin::symmetric(10.0, 9.0))
+            .inner_margin(egui::Margin::symmetric(10, 9))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let w = (ui.available_width() - 72.0).max(120.0);
@@ -879,9 +879,10 @@ fn render_server_item(
 
     painter.rect(
         draw_rect,
-        Rounding::same(9.0),
+        CornerRadius::same(9),
         bg,
         Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
     );
 
     if is_selected {
@@ -889,7 +890,7 @@ fn render_server_item(
             draw_rect.left_top() + Vec2::new(1.5, 6.0),
             Vec2::new(3.0, draw_rect.height() - 12.0),
         );
-        painter.rect_filled(bar_rect, Rounding::same(1.5), theme.accent);
+        painter.rect_filled(bar_rect, CornerRadius::same(2), theme.accent);
     }
 
     let globe_center = Pos2::new(draw_rect.left() + 25.0, draw_rect.center().y);
@@ -923,7 +924,7 @@ fn render_server_item(
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         painter.rect_filled(
             del_rect,
-            Rounding::same(6.0),
+            CornerRadius::same(6),
             Color32::from_rgba_unmultiplied(239, 68, 68, 28),
         );
     }
@@ -949,7 +950,7 @@ fn render_server_item(
     let ren_resp = ui.interact(ren_rect, ui.id().with(("ren_p", &p.id)), Sense::click());
     if ren_resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-        painter.rect_filled(ren_rect, Rounding::same(6.0), theme.surface_active);
+        painter.rect_filled(ren_rect, CornerRadius::same(6), theme.surface_active);
     }
     DrawIcons::pencil(
         painter,
@@ -975,7 +976,7 @@ fn render_server_item(
     let cpy_resp = ui.interact(cpy_rect, ui.id().with(("cpy_p", &p.id)), Sense::click());
     if cpy_resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-        painter.rect_filled(cpy_rect, Rounding::same(6.0), theme.surface_active);
+        painter.rect_filled(cpy_rect, CornerRadius::same(6), theme.surface_active);
     }
     DrawIcons::copy(
         painter,
@@ -1005,7 +1006,7 @@ fn render_server_item(
     let qr_resp = ui.interact(qr_rect, ui.id().with(("qr_p", &p.id)), Sense::click());
     if qr_resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
-        painter.rect_filled(qr_rect, Rounding::same(6.0), theme.surface_active);
+        painter.rect_filled(qr_rect, CornerRadius::same(6), theme.surface_active);
     }
     DrawIcons::qr(
         painter,
@@ -1042,7 +1043,7 @@ fn render_server_item(
         } else {
             theme.surface_active
         };
-        painter.rect_filled(rt_rect, Rounding::same(6.0), bg_rt);
+        painter.rect_filled(rt_rect, CornerRadius::same(6), bg_rt);
     }
     DrawIcons::routing(
         painter,

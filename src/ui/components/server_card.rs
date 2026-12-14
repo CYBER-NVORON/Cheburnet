@@ -3,8 +3,8 @@ use crate::ui::draw_icons::DrawIcons;
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{draw_clipped_text, lerp_color};
 use eframe::egui::{
-    Align2, Color32, CursorIcon, FontFamily, FontId, Pos2, Rect, Response, Rounding, Sense, Stroke,
-    Ui, Vec2,
+    Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Pos2, Rect, Response, Sense,
+    Stroke, Ui, Vec2,
 };
 
 pub struct ServerCard<'a> {
@@ -52,16 +52,17 @@ impl<'a> ServerCard<'a> {
 
         painter.rect(
             draw_rect,
-            Rounding::same(12.0),
+            CornerRadius::same(12),
             bg,
             Stroke::new(1.0_f32, border),
+            eframe::egui::StrokeKind::Middle,
         );
 
         let icon_box = Rect::from_center_size(
             Pos2::new(draw_rect.left() + 32.0, draw_rect.center().y),
             Vec2::splat(40.0),
         );
-        painter.rect_filled(icon_box, Rounding::same(9.0), self.theme.surface_active);
+        painter.rect_filled(icon_box, CornerRadius::same(9), self.theme.surface_active);
         DrawIcons::globe(painter, icon_box.center(), 17.5, self.theme.accent);
 
         let chevron_pos = Pos2::new(
@@ -95,13 +96,14 @@ impl<'a> ServerCard<'a> {
             );
             painter.rect_filled(
                 chip_rect,
-                Rounding::same(6.0),
+                CornerRadius::same(6),
                 Color32::from_rgb(30, 40, 66),
             );
             painter.rect_stroke(
                 chip_rect,
-                Rounding::same(6.0),
+                CornerRadius::same(6),
                 Stroke::new(1.0_f32, Color32::from_rgb(50, 65, 102)),
+                eframe::egui::StrokeKind::Middle,
             );
             painter.text(
                 chip_rect.center(),

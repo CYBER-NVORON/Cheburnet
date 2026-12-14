@@ -8,8 +8,8 @@ use crate::ui::widgets::{
     animated_button, draw_progress_wave, icon_button, lerp_color, styled_text_input, BtnStyle,
 };
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, FontFamily, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui,
-    Vec2,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Pos2, Rect, Sense, Stroke,
+    Ui, Vec2,
 };
 use std::collections::HashMap;
 
@@ -38,6 +38,7 @@ impl DashboardView {
         external_ip: Option<&(String, String)>,
         is_checking_ip: bool,
         xray_installed: bool,
+        kill_switch_active: bool,
         busy_message: Option<&str>,
         has_error: bool,
         service_checks: &mut Vec<ServiceCheckTarget>,
@@ -46,6 +47,7 @@ impl DashboardView {
         show_add_service: &mut bool,
         new_service_input: &mut String,
         mut on_connect_toggle: impl FnMut(),
+        mut on_disable_kill_switch: impl FnMut(),
         mut on_server_click: impl FnMut(),
         mut on_zapret_toggle: impl FnMut(),
         mut on_copy_ip: impl FnMut(String),
@@ -88,8 +90,15 @@ impl DashboardView {
                     ui.add_space(10.0);
 
                     // 2. Connection Status Readout
+                    let status_h = if matches!(state, ConnectionState::Disconnected)
+                        && kill_switch_active
+                    {
+                        96.0
+                    } else {
+                        78.0
+                    };
                     ui.allocate_ui_with_layout(
-                        Vec2::new(ui.available_width(), 78.0),
+                        Vec2::new(ui.available_width(), status_h),
                         egui::Layout::top_down(egui::Align::Center),
                         |ui| match state {
                             ConnectionState::Disconnected => {
@@ -99,18 +108,40 @@ impl DashboardView {
                                         .color(theme.text_main),
                                 );
                                 ui.add_space(2.0);
-                                let sub_hint = if profile.is_none() {
-                                    "Выберите сервер и подключитесь"
-                                } else if !xray_installed {
-                                    "Нажмите для загрузки Xray и подключения"
+                                if kill_switch_active {
+                                    ui.label(
+                                        egui::RichText::new("Kill Switch блокирует трафик")
+                                            .size(13.0)
+                                            .color(theme.red),
+                                    );
+                                    ui.add_space(6.0);
+                                    if animated_button(
+                                        ui,
+                                        theme,
+                                        "dash_ks_unlock",
+                                        "Снять блокировку",
+                                        BtnStyle::Danger,
+                                        false,
+                                        150.0,
+                                    )
+                                    .clicked()
+                                    {
+                                        on_disable_kill_switch();
+                                    }
                                 } else {
-                                    "Нажмите для подключения"
-                                };
-                                ui.label(
-                                    egui::RichText::new(sub_hint)
-                                        .size(13.0)
-                                        .color(theme.text_muted),
-                                );
+                                    let sub_hint = if profile.is_none() {
+                                        "Выберите сервер и подключитесь"
+                                    } else if !xray_installed {
+                                        "Нажмите для загрузки Xray и подключения"
+                                    } else {
+                                        "Нажмите для подключения"
+                                    };
+                                    ui.label(
+                                        egui::RichText::new(sub_hint)
+                                            .size(13.0)
+                                            .color(theme.text_muted),
+                                    );
+                                }
                             }
                             ConnectionState::Connecting => {
                                 ui.label(
@@ -232,11 +263,11 @@ fn draw_service_checker_card(
     new_input: &mut String,
     on_check: &mut impl FnMut(),
 ) {
-    egui::Frame::none()
+    egui::Frame::NONE
         .fill(theme.surface)
-        .rounding(Rounding::same(12.0))
+        .corner_radius(CornerRadius::same(12))
         .stroke(Stroke::new(1.0_f32, theme.border))
-        .inner_margin(12.0)
+        .inner_margin(12)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
 
@@ -372,9 +403,10 @@ fn draw_service_checker_card(
 
                     ui.painter().rect(
                         rect,
-                        Rounding::same(8.0),
+                        CornerRadius::same(8),
                         theme.input_bg,
                         Stroke::new(1.0_f32, border),
+                        eframe::egui::StrokeKind::Middle,
                     );
                     ui.painter().circle_filled(
                         Pos2::new(rect.left() + 11.0, rect.center().y),
@@ -491,7 +523,13 @@ fn draw_ip_pill(
     );
 
     let p = ui.painter();
-    p.rect(rect, Rounding::same(12.0), bg, Stroke::new(1.0_f32, border));
+    p.rect(
+        rect,
+        CornerRadius::same(12),
+        bg,
+        Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
+    );
     p.text(
         Pos2::new(rect.left() + 11.0, rect.center().y),
         Align2::LEFT_CENTER,

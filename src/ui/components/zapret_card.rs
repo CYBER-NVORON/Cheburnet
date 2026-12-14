@@ -2,7 +2,7 @@ use crate::ui::draw_icons::DrawIcons;
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{draw_spinner, lerp_color};
 use eframe::egui::{
-    self, Align2, CursorIcon, FontFamily, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui, Vec2,
+    self, Align2, CornerRadius, CursorIcon, FontFamily, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2,
 };
 
 pub struct ZapretCard<'a> {
@@ -34,15 +34,16 @@ impl<'a> ZapretCard<'a> {
         );
         painter.rect(
             rect,
-            Rounding::same(12.0),
+            CornerRadius::same(12),
             theme.surface,
             Stroke::new(1.0_f32, lerp_color(theme.border, theme.green, active * 0.6)),
+            eframe::egui::StrokeKind::Middle,
         );
         let icon = Rect::from_center_size(
             Pos2::new(rect.left() + 32.0, rect.center().y),
             Vec2::splat(40.0),
         );
-        painter.rect_filled(icon, Rounding::same(10.0), theme.surface_active);
+        painter.rect_filled(icon, CornerRadius::same(10), theme.surface_active);
         DrawIcons::shield(
             painter,
             icon.center(),
@@ -127,7 +128,7 @@ impl<'a> ZapretCard<'a> {
         let button = button.translate(Vec2::new(0.0, press));
         painter.rect(
             button,
-            Rounding::same(8.0),
+            CornerRadius::same(8),
             fill,
             Stroke::new(
                 1.0_f32,
@@ -137,6 +138,7 @@ impl<'a> ZapretCard<'a> {
                     theme.accent
                 },
             ),
+            eframe::egui::StrokeKind::Middle,
         );
         painter.text(
             button.center(),

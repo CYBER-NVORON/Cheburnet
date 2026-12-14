@@ -8,7 +8,7 @@ use crate::ui::widgets::{
     animated_button, icon_button, lerp_color, styled_text_input, toggle_switch, BtnStyle,
 };
 use eframe::egui::{
-    self, Color32, CursorIcon, FontFamily, FontId, Rounding, Sense, Stroke, Ui, Vec2,
+    self, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Sense, Stroke, Ui, Vec2,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -87,11 +87,11 @@ impl RoutingView {
             ui.add_space(8.0);
 
             // Scope selector: Global OR any individual config
-            egui::Frame::none()
+            egui::Frame::NONE
                 .fill(theme.surface)
-                .rounding(Rounding::same(12.0))
+                .corner_radius(CornerRadius::same(12))
                 .stroke(Stroke::new(1.0_f32, theme.border))
-                .inner_margin(10.0)
+                .inner_margin(10)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
@@ -185,9 +185,9 @@ fn show_profile_routing_editor(
         .get_or_insert_with(ProfileRouting::default);
 
     // 1. Enable + Mode card
-    egui::Frame::none()
+    egui::Frame::NONE
         .fill(theme.surface)
-        .rounding(Rounding::same(12.0))
+        .corner_radius(CornerRadius::same(12))
         .stroke(Stroke::new(
             1.0_f32,
             if cr.enabled {
@@ -196,7 +196,7 @@ fn show_profile_routing_editor(
                 theme.border
             },
         ))
-        .inner_margin(12.0)
+        .inner_margin(12)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -334,11 +334,11 @@ fn show_global_routing_editor(
     new_app_input: &mut String,
 ) {
     // 1. Master Routing Controls (Happ-style)
-    egui::Frame::none()
+    egui::Frame::NONE
         .fill(theme.surface)
-        .rounding(Rounding::same(12.0))
+        .corner_radius(CornerRadius::same(12))
         .stroke(Stroke::new(1.0_f32, theme.border))
-        .inner_margin(12.0)
+        .inner_margin(12)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
 
@@ -465,11 +465,11 @@ fn draw_per_app_card(
     per_app_list: &mut Vec<String>,
     new_app_input: &mut String,
 ) {
-    egui::Frame::none()
+    egui::Frame::NONE
         .fill(theme.surface)
-        .rounding(Rounding::same(12.0))
+        .corner_radius(CornerRadius::same(12))
         .stroke(Stroke::new(1.0_f32, theme.border))
-        .inner_margin(12.0)
+        .inner_margin(12)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -606,11 +606,11 @@ fn draw_domain_rules_card(
     block_domains: &mut Vec<String>,
     new_domain_input: &mut String,
 ) {
-    egui::Frame::none()
+    egui::Frame::NONE
         .fill(theme.surface)
-        .rounding(Rounding::same(12.0))
+        .corner_radius(CornerRadius::same(12))
         .stroke(Stroke::new(1.0_f32, theme.border))
-        .inner_margin(12.0)
+        .inner_margin(12)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -765,8 +765,13 @@ fn mini_pill(ui: &mut Ui, theme: &Theme, active: bool, label: &str, mut on_click
     let border = lerp_color(theme.border, theme.accent, act_t);
     let text_col = lerp_color(theme.text_muted, theme.bg, (act_t + hov_t * 0.4).min(1.0));
 
-    ui.painter()
-        .rect(rect, Rounding::same(7.0), bg, Stroke::new(1.0_f32, border));
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(7),
+        bg,
+        Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
+    );
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -819,7 +824,7 @@ mod tests {
                     .exact_width(58.0)
                     .show(ctx, |_| {});
                 egui::CentralPanel::default()
-                    .frame(egui::Frame::none().inner_margin(20.0))
+                    .frame(egui::Frame::NONE.inner_margin(20))
                     .show(ctx, |ui| {
                         let right = ui.max_rect().right();
                         RoutingView::show(

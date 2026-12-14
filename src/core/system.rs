@@ -34,49 +34,6 @@ pub fn is_admin() -> bool {
     }
 }
 
-pub fn relaunch_as_admin() -> bool {
-    #[cfg(windows)]
-    unsafe {
-        use std::os::windows::ffi::OsStrExt;
-        #[link(name = "shell32")]
-        extern "system" {
-            fn ShellExecuteW(
-                hwnd: *mut std::ffi::c_void,
-                lp_operation: *const u16,
-                lp_file: *const u16,
-                lp_parameters: *const u16,
-                lp_directory: *const u16,
-                n_show_cmd: i32,
-            ) -> isize;
-        }
-
-        let exe = match std::env::current_exe() {
-            Ok(p) => p,
-            Err(_) => return false,
-        };
-        let verb: Vec<u16> = "runas\0".encode_utf16().collect();
-        let file: Vec<u16> = exe
-            .as_os_str()
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-        let params: Vec<u16> = "--elevate-attempted\0".encode_utf16().collect();
-        let res = ShellExecuteW(
-            std::ptr::null_mut(),
-            verb.as_ptr(),
-            file.as_ptr(),
-            params.as_ptr(),
-            std::ptr::null(),
-            1, // SW_SHOWNORMAL
-        );
-        res > 32
-    }
-    #[cfg(not(windows))]
-    {
-        false
-    }
-}
-
 pub fn is_elevation_error(err: &str) -> bool {
     let low = err.to_lowercase();
     low.contains("740") || low.contains("повышения") || low.contains("elevation")
@@ -208,12 +165,10 @@ impl Drop for SingleInstance {
     }
 }
 
-pub fn apply_dark_window_theme() {
-    #[cfg(windows)]
+#[cfg(windows)]
+pub fn apply_dark_window_theme(hwnd: windows_sys::Win32::Foundation::HWND) {
     unsafe {
-        use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
-        use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-        use windows_sys::Win32::UI::WindowsAndMessaging::EnumThreadWindows;
+        use windows_sys::Win32::Foundation::HWND;
 
         #[link(name = "dwmapi")]
         extern "system" {
@@ -225,18 +180,53 @@ pub fn apply_dark_window_theme() {
             ) -> i32;
         }
 
-        unsafe extern "system" fn enum_proc(hwnd: HWND, _lparam: LPARAM) -> BOOL {
-            let dark: i32 = 1;
-            let _ = DwmSetWindowAttribute(hwnd, 20, &dark as *const _ as *const _, 4);
-            let caption_col: u32 = 0x00160F0B; // #0B0F16 in 0x00BBGGRR
-            let _ = DwmSetWindowAttribute(hwnd, 35, &caption_col as *const _ as *const _, 4);
-            let text_col: u32 = 0x00FCFAF8;
-            let _ = DwmSetWindowAttribute(hwnd, 36, &text_col as *const _ as *const _, 4);
-            1
-        }
-
-        EnumThreadWindows(GetCurrentThreadId(), Some(enum_proc), 0);
+        let dark: i32 = 1;
+        let _ = DwmSetWindowAttribute(hwnd, 20, &dark as *const _ as *const _, 4);
+        let caption_col: u32 = 0x00160F0B; // #0B0F16 in 0x00BBGGRR
+        let _ = DwmSetWindowAttribute(hwnd, 35, &caption_col as *const _ as *const _, 4);
+        let text_col: u32 = 0x00FCFAF8;
+        let _ = DwmSetWindowAttribute(hwnd, 36, &text_col as *const _ as *const _, 4);
     }
+}
+
+#[cfg(windows)]
+pub fn defer_paint_during_window_move(hwnd: windows_sys::Win32::Foundation::HWND) {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::Graphics::Gdi::{RedrawWindow, RDW_INTERNALPAINT};
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DefWindowProcW, WM_EXITSIZEMOVE, WM_MOVING, WM_NCDESTROY, WM_PAINT,
+    };
+
+    unsafe extern "system" fn window_proc(
+        hwnd: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        subclass_id: usize,
+        moving: usize,
+    ) -> LRESULT {
+        unsafe {
+            match message {
+                WM_MOVING if moving == 0 => {
+                    SetWindowSubclass(hwnd, Some(window_proc), subclass_id, 1);
+                }
+                // Let DWM carry the existing frame while the Win32 move loop processes input.
+                WM_PAINT if moving != 0 => return DefWindowProcW(hwnd, message, wparam, lparam),
+                WM_EXITSIZEMOVE if moving != 0 => {
+                    SetWindowSubclass(hwnd, Some(window_proc), subclass_id, 0);
+                    RedrawWindow(hwnd, std::ptr::null(), std::ptr::null_mut(), RDW_INTERNALPAINT);
+                }
+                WM_NCDESTROY => {
+                    RemoveWindowSubclass(hwnd, Some(window_proc), subclass_id);
+                }
+                _ => {}
+            }
+            DefSubclassProc(hwnd, message, wparam, lparam)
+        }
+    }
+
+    unsafe { SetWindowSubclass(hwnd, Some(window_proc), 0, 0) };
 }
 
 /// Open native Windows file picker for `.exe` files (either `xray.exe` or Split Tunneling apps).
@@ -517,25 +507,203 @@ pub fn attach_kill_on_exit(raw_handle: std::os::windows::io::RawHandle) {
     }
 }
 
-pub fn enable_kill_switch_firewall() -> bool {
+pub fn stop_child_gracefully(child: &mut std::process::Child) {
+    if matches!(child.try_wait(), Ok(Some(_))) {
+        return;
+    }
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        Command::new("netsh")
-            .args([
-                "advfirewall",
-                "firewall",
-                "add",
-                "rule",
-                "name=CheburNet_KillSwitch",
-                "dir=out",
-                "action=block",
-                "enable=yes",
-                "profile=any",
-            ])
-            .creation_flags(0x08000000)
-            .output()
-            .is_ok_and(|output| output.status.success())
+        use std::sync::Mutex;
+        use windows_sys::Win32::System::Console::{
+            AttachConsole, FreeConsole, GenerateConsoleCtrlEvent, GetConsoleProcessList,
+            GetStdHandle, SetConsoleCtrlHandler, SetStdHandle, CTRL_BREAK_EVENT, STD_ERROR_HANDLE,
+            STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        };
+        static CONSOLE_LOCK: Mutex<()> = Mutex::new(());
+        let sent = {
+            let _guard = CONSOLE_LOCK.lock().unwrap();
+            unsafe {
+                let mut pids = [0u32; 1];
+                // Never detach an existing console (e.g. cargo test runner).
+                if GetConsoleProcessList(pids.as_mut_ptr(), 1) == 0 {
+                    let old_in = GetStdHandle(STD_INPUT_HANDLE);
+                    let old_out = GetStdHandle(STD_OUTPUT_HANDLE);
+                    let old_err = GetStdHandle(STD_ERROR_HANDLE);
+                    if AttachConsole(child.id()) != 0 {
+                        let _ = SetConsoleCtrlHandler(None, 1);
+                        let ok = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, child.id()) != 0;
+                        let _ = FreeConsole();
+                        // AttachConsole/FreeConsole leaves stale closed PEB std handles in GUI apps.
+                        let _ = SetStdHandle(STD_INPUT_HANDLE, old_in);
+                        let _ = SetStdHandle(STD_OUTPUT_HANDLE, old_out);
+                        let _ = SetStdHandle(STD_ERROR_HANDLE, old_err);
+                        let _ = SetConsoleCtrlHandler(None, 0);
+                        ok
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            }
+        };
+        if sent {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+            while std::time::Instant::now() < deadline {
+                match child.try_wait() {
+                    Ok(Some(_)) => return,
+                    Ok(None) => std::thread::sleep(std::time::Duration::from_millis(25)),
+                    Err(_) => break,
+                }
+            }
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(windows)]
+static KILL_SWITCH_ENGINE: std::sync::Mutex<Option<usize>> = std::sync::Mutex::new(None);
+
+pub fn enable_kill_switch_firewall() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::HANDLE;
+        use windows_sys::Win32::NetworkManagement::WindowsFilteringPlatform::{
+            FwpmEngineClose0, FwpmEngineOpen0, FwpmFilterAdd0, FWPM_CONDITION_IP_REMOTE_ADDRESS,
+            FWPM_DISPLAY_DATA0, FWPM_FILTER0, FWPM_FILTER_CONDITION0,
+            FWPM_LAYER_ALE_AUTH_CONNECT_V4, FWPM_LAYER_ALE_AUTH_CONNECT_V6, FWPM_SESSION0,
+            FWPM_SESSION_FLAG_DYNAMIC, FWP_ACTION_BLOCK, FWP_ACTION_PERMIT, FWP_CONDITION_VALUE0,
+            FWP_CONDITION_VALUE0_0, FWP_MATCH_EQUAL, FWP_UINT8, FWP_V4_ADDR_AND_MASK,
+            FWP_V4_ADDR_MASK, FWP_V6_ADDR_AND_MASK, FWP_V6_ADDR_MASK, FWP_VALUE0, FWP_VALUE0_0,
+        };
+
+        let mut guard = KILL_SWITCH_ENGINE.lock().unwrap();
+        if guard.is_some() {
+            return true;
+        }
+
+        let mut session: FWPM_SESSION0 = std::mem::zeroed();
+        session.flags = FWPM_SESSION_FLAG_DYNAMIC;
+        let mut engine: HANDLE = std::ptr::null_mut();
+        // RPC_C_AUTHN_WINNT = 10
+        if FwpmEngineOpen0(std::ptr::null(), 10, std::ptr::null(), &session, &mut engine) != 0
+            || engine.is_null()
+        {
+            return false;
+        }
+
+        let name: Vec<u16> = "CheburNet Kill Switch\0".encode_utf16().collect();
+        let mut display = FWPM_DISPLAY_DATA0 {
+            name: name.as_ptr() as *mut u16,
+            description: std::ptr::null_mut(),
+        };
+
+        let add_filter = |layer, weight: u8, action: u32, cond: *mut FWPM_FILTER_CONDITION0, count: u32| -> u32 {
+            let mut filter: FWPM_FILTER0 = std::mem::zeroed();
+            filter.displayData = display;
+            filter.layerKey = layer;
+            filter.weight = FWP_VALUE0 {
+                r#type: FWP_UINT8,
+                Anonymous: FWP_VALUE0_0 { uint8: weight },
+            };
+            filter.numFilterConditions = count;
+            filter.filterCondition = cond;
+            filter.action.r#type = action;
+            let mut filter_id = 0u64;
+            FwpmFilterAdd0(engine, &filter, std::ptr::null_mut(), &mut filter_id)
+        };
+
+        let lan_v4: [(u32, u32); 5] = [
+            (0x7F000000, 0xFF000000), // 127.0.0.0/8
+            (0x0A000000, 0xFF000000), // 10.0.0.0/8
+            (0xAC100000, 0xFFF00000), // 172.16.0.0/12
+            (0xC0A80000, 0xFFFF0000), // 192.168.0.0/16
+            (0xA9FE0000, 0xFFFF0000), // 169.254.0.0/16
+        ];
+        for (addr, mask) in lan_v4 {
+            let mut v4 = FWP_V4_ADDR_AND_MASK { addr, mask };
+            let mut cond = FWPM_FILTER_CONDITION0 {
+                fieldKey: FWPM_CONDITION_IP_REMOTE_ADDRESS,
+                matchType: FWP_MATCH_EQUAL,
+                conditionValue: FWP_CONDITION_VALUE0 {
+                    r#type: FWP_V4_ADDR_MASK,
+                    Anonymous: FWP_CONDITION_VALUE0_0 {
+                        v4AddrMask: &mut v4,
+                    },
+                },
+            };
+            if add_filter(
+                FWPM_LAYER_ALE_AUTH_CONNECT_V4,
+                2,
+                FWP_ACTION_PERMIT,
+                &mut cond,
+                1,
+            ) != 0
+            {
+                FwpmEngineClose0(engine);
+                return false;
+            }
+        }
+        if add_filter(
+            FWPM_LAYER_ALE_AUTH_CONNECT_V4,
+            1,
+            FWP_ACTION_BLOCK,
+            std::ptr::null_mut(),
+            0,
+        ) != 0
+        {
+            FwpmEngineClose0(engine);
+            return false;
+        }
+
+        let lan_v6: [([u8; 16], u8); 3] = [
+            ([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], 128), // ::1/128
+            ([0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 10), // fe80::/10
+            ([0xfc, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 7), // fc00::/7
+        ];
+        for (addr, prefix_length) in lan_v6 {
+            let mut v6 = FWP_V6_ADDR_AND_MASK {
+                addr,
+                prefixLength: prefix_length,
+            };
+            let mut cond = FWPM_FILTER_CONDITION0 {
+                fieldKey: FWPM_CONDITION_IP_REMOTE_ADDRESS,
+                matchType: FWP_MATCH_EQUAL,
+                conditionValue: FWP_CONDITION_VALUE0 {
+                    r#type: FWP_V6_ADDR_MASK,
+                    Anonymous: FWP_CONDITION_VALUE0_0 {
+                        v6AddrMask: &mut v6,
+                    },
+                },
+            };
+            if add_filter(
+                FWPM_LAYER_ALE_AUTH_CONNECT_V6,
+                2,
+                FWP_ACTION_PERMIT,
+                &mut cond,
+                1,
+            ) != 0
+            {
+                FwpmEngineClose0(engine);
+                return false;
+            }
+        }
+        if add_filter(
+            FWPM_LAYER_ALE_AUTH_CONNECT_V6,
+            1,
+            FWP_ACTION_BLOCK,
+            std::ptr::null_mut(),
+            0,
+        ) != 0
+        {
+            FwpmEngineClose0(engine);
+            return false;
+        }
+
+        let _ = &mut display;
+        *guard = Some(engine as usize);
+        true
     }
     #[cfg(not(windows))]
     false
@@ -543,18 +711,14 @@ pub fn enable_kill_switch_firewall() -> bool {
 
 pub fn disable_kill_switch_firewall() {
     #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let _ = Command::new("netsh")
-            .args([
-                "advfirewall",
-                "firewall",
-                "delete",
-                "rule",
-                "name=CheburNet_KillSwitch",
-            ])
-            .creation_flags(0x08000000)
-            .output();
+    unsafe {
+        use windows_sys::Win32::Foundation::HANDLE;
+        use windows_sys::Win32::NetworkManagement::WindowsFilteringPlatform::FwpmEngineClose0;
+
+        let engine = KILL_SWITCH_ENGINE.lock().unwrap().take();
+        if let Some(handle) = engine {
+            FwpmEngineClose0(handle as HANDLE);
+        }
     }
 }
 

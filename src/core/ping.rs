@@ -126,6 +126,7 @@ impl Pinger {
         cmd.args(["run", "-c", cfg_path.to_str().unwrap_or_default()])
             .current_dir(asset_dir)
             .env("XRAY_LOCATION_ASSET", asset_dir)
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
 

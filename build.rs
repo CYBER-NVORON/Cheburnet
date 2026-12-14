@@ -13,7 +13,7 @@ fn main() {
             .status();
 
         match status {
-            Ok(st) if st.success() => println!("cargo:rustc-link-arg={}", res_path),
+            Ok(st) if st.success() => println!("cargo:rustc-link-arg-bin=cheburnet={}", res_path),
             other => panic!("Failed to compile Windows icon and manifest: {:?}", other),
         }
     }

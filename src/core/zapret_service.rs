@@ -217,13 +217,15 @@ impl ZapretService {
         let mut cmd = Command::new(&winws_exe);
         cmd.args(&args)
             .current_dir(workdir)
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
+            // CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP so CTRL_BREAK_EVENT can stop winws cleanly.
+            cmd.creation_flags(0x08000000 | 0x00000200);
         }
 
         let mut child = cmd.spawn()?;
@@ -264,8 +266,7 @@ impl ZapretService {
     pub fn stop(&self) {
         let mut guard = self.child.lock().unwrap();
         if let Some(mut child) = guard.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            crate::core::system::stop_child_gracefully(&mut child);
         }
         let _ = fs::remove_file(Self::pid_file());
     }

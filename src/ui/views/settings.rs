@@ -7,7 +7,7 @@ use crate::ui::widgets::{
     BtnStyle,
 };
 use eframe::egui::{
-    self, Align2, CursorIcon, FontFamily, FontId, Pos2, Rounding, Sense, Stroke, Ui, Vec2,
+    self, Align2, CornerRadius, CursorIcon, FontFamily, FontId, Pos2, Sense, Stroke, Ui, Vec2,
 };
 
 pub struct SettingsView;
@@ -40,11 +40,11 @@ impl SettingsView {
                 .auto_shrink([false; 2])
                 .show(ui, |ui| {
                     // 1. Core Paths & Downloader Card
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
@@ -199,11 +199,11 @@ impl SettingsView {
                     ui.add_space(10.0);
 
                     // 2. Network & VPN Settings Card
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.label(
@@ -265,11 +265,11 @@ impl SettingsView {
                     ui.add_space(10.0);
 
                     // 3. Compact Info
-                    egui::Frame::none()
+                    egui::Frame::NONE
                         .fill(theme.surface)
-                        .rounding(Rounding::same(12.0))
+                        .corner_radius(CornerRadius::same(12))
                         .stroke(Stroke::new(1.0_f32, theme.border))
-                        .inner_margin(12.0)
+                        .inner_margin(12)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
@@ -318,8 +318,13 @@ fn clickable_path_box(
     let bg = lerp_color(theme.input_bg, theme.surface_hover, hov_t * 0.65);
     let border = lerp_color(theme.border, theme.accent, hov_t);
 
-    ui.painter()
-        .rect(rect, Rounding::same(8.0), bg, Stroke::new(1.0_f32, border));
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(8),
+        bg,
+        Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
+    );
     draw_clipped_text(
         ui.painter(),
         Pos2::new(rect.left() + 10.0, rect.center().y),

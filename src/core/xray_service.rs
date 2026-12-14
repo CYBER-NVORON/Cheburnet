@@ -55,12 +55,14 @@ impl XrayService {
     pub fn get_version(binary: &Path) -> String {
         let mut cmd = Command::new(binary);
         cmd.arg("version")
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
+            // CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP so CTRL_BREAK_EVENT can stop Xray cleanly.
+            cmd.creation_flags(0x08000000 | 0x00000200);
         }
         let Ok(mut child) = cmd.spawn() else {
             return String::new();
@@ -122,13 +124,15 @@ impl XrayService {
         cmd.args(["run", "-c", config_file.to_str().unwrap_or_default()])
             .current_dir(binary.parent().unwrap_or(Path::new(".")))
             .env("XRAY_LOCATION_ASSET", asset_dir)
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
+            // CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP so CTRL_BREAK_EVENT can stop Xray cleanly.
+            cmd.creation_flags(0x08000000 | 0x00000200);
         }
 
         let mut child = cmd.spawn()?;
@@ -169,8 +173,7 @@ impl XrayService {
     pub fn stop(&self) {
         let mut guard = self.child.lock().unwrap();
         if let Some(mut child) = guard.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            crate::core::system::stop_child_gracefully(&mut child);
         }
         let _ = fs::remove_file(Self::pid_file());
     }

@@ -2,7 +2,7 @@ use crate::core::logger::{LogEntry, LogSource};
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{animated_button, lerp_color, BtnStyle};
 use eframe::egui::{
-    self, Color32, CursorIcon, FontFamily, FontId, Rounding, Sense, Stroke, Ui, Vec2,
+    self, Color32, CornerRadius, CursorIcon, FontFamily, FontId, Sense, Stroke, Ui, Vec2,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -91,11 +91,11 @@ impl LogsView {
             ui.add_space(8.0);
 
             // Virtualized Log Console (O(1) visible rows)
-            egui::Frame::none()
+            egui::Frame::NONE
                 .fill(theme.input_bg)
-                .rounding(Rounding::same(10.0))
+                .corner_radius(CornerRadius::same(10))
                 .stroke(Stroke::new(1.0_f32, theme.border))
-                .inner_margin(10.0)
+                .inner_margin(10)
                 .show(ui, |ui| {
                     let row_height = 17.0;
                     if filtered.is_empty() {
@@ -180,8 +180,13 @@ fn filter_pill(
         (act_t + hov_t * 0.4).min(1.0),
     );
 
-    ui.painter()
-        .rect(rect, Rounding::same(7.0), bg, Stroke::new(1.0_f32, border));
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(7),
+        bg,
+        Stroke::new(1.0_f32, border),
+        eframe::egui::StrokeKind::Middle,
+    );
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,

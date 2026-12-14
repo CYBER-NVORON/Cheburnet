@@ -1,4 +1,6 @@
-use eframe::egui::{self, Color32, CursorIcon, Margin, Pos2, Rect, Rounding, Sense, Stroke, Vec2};
+use eframe::egui::{
+    self, Color32, CornerRadius, CursorIcon, Margin, Pos2, Rect, Sense, Stroke, Vec2,
+};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -14,8 +16,8 @@ use crate::core::ping::Pinger;
 use crate::core::proxy_system::SystemProxy;
 use crate::core::subscription::{SubFetchResult, SubscriptionManager};
 use crate::core::system::{
-    apply_dark_window_theme, copy_to_clipboard, disable_kill_switch_firewall,
-    enable_kill_switch_firewall, get_network_bytes, is_elevation_error,
+    copy_to_clipboard, disable_kill_switch_firewall, enable_kill_switch_firewall,
+    get_network_bytes, is_elevation_error,
 };
 use crate::core::types::{ConnectionState, Profile, Settings, Subscription};
 use crate::core::xray_config::XrayConfigBuilder;
@@ -108,6 +110,7 @@ pub struct CheburNetApp {
     connection_cancel: Arc<AtomicBool>,
     lifecycle_lock: Arc<Mutex<()>>,
     shutting_down: Arc<AtomicBool>,
+    kill_switch_active: bool,
     user_explicit_stop_zapret: bool,
     last_status_poll: Instant,
 
@@ -169,10 +172,13 @@ pub struct CheburNetApp {
 
     last_save: Instant,
     frame_count: usize,
-    dark_titlebar_applied: bool,
+    last_window_repair: Option<Instant>,
 }
 
 impl CheburNetApp {
+    pub const DEFAULT_WINDOW_SIZE: [f32; 2] = [560.0, 760.0];
+    pub const MIN_WINDOW_SIZE: [f32; 2] = [470.0, 600.0];
+
     pub fn new(ctx: &egui::Context) -> Self {
         let theme = Theme::default();
         theme.apply(ctx);
@@ -264,6 +270,7 @@ impl CheburNetApp {
             connection_cancel: Arc::new(AtomicBool::new(false)),
             lifecycle_lock: Arc::new(Mutex::new(())),
             shutting_down: Arc::new(AtomicBool::new(false)),
+            kill_switch_active: false,
             user_explicit_stop_zapret: false,
             last_status_poll: Instant::now() - Duration::from_secs(10),
             last_rx_bytes: rx0,
@@ -314,7 +321,7 @@ impl CheburNetApp {
             last_saved_profiles_json: init_profiles_json,
             last_save: Instant::now(),
             frame_count: 0,
-            dark_titlebar_applied: false,
+            last_window_repair: None,
         };
 
         if !is_screenshot {
@@ -456,6 +463,7 @@ impl CheburNetApp {
         }
 
         self.toast = None;
+        self.kill_switch_active = false;
         self.external_ip = None;
         self.is_checking_ip = false;
         self.is_checking_services = false;
@@ -612,6 +620,7 @@ impl CheburNetApp {
     }
 
     fn disconnect_async(&mut self) {
+        self.kill_switch_active = false;
         self.stop_vpn_async(false);
     }
 
@@ -1075,17 +1084,25 @@ impl CheburNetApp {
                     self.external_ip = None;
                     self.is_checking_ip = false;
                     match result {
-                        Ok(true) => self.show_toast(
-                            "VPN оборвался — Kill Switch заблокировал трафик",
-                            true,
-                            Some(("Журнал", ToastAction::OpenTab(NavTab::Logs))),
-                        ),
-                        Err(error) => self.show_toast(
-                            error,
-                            true,
-                            Some(("Журнал", ToastAction::OpenTab(NavTab::Logs))),
-                        ),
-                        _ => {}
+                        Ok(true) => {
+                            self.kill_switch_active = true;
+                            self.show_toast(
+                                "VPN оборвался — Kill Switch заблокировал трафик",
+                                true,
+                                Some(("Журнал", ToastAction::OpenTab(NavTab::Logs))),
+                            );
+                        }
+                        Ok(false) => {
+                            self.kill_switch_active = false;
+                        }
+                        Err(error) => {
+                            self.kill_switch_active = false;
+                            self.show_toast(
+                                error,
+                                true,
+                                Some(("Журнал", ToastAction::OpenTab(NavTab::Logs))),
+                            );
+                        }
                     }
                 }
                 BgEvent::ZapretToggleDone(res) => {
@@ -1560,9 +1577,17 @@ impl eframe::App for CheburNetApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame_count += 1;
 
-        if !self.dark_titlebar_applied && self.frame_count >= 2 {
-            apply_dark_window_theme();
-            self.dark_titlebar_applied = true;
+        let window_repair = ctx.input(|input| window_recovery_size(input.viewport()));
+        if let Some(size) = window_repair {
+            if self
+                .last_window_repair
+                .is_none_or(|last| last.elapsed() >= Duration::from_secs(1))
+            {
+                self.last_window_repair = Some(Instant::now());
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            }
+        } else {
+            self.last_window_repair = None;
         }
 
         if let Ok(target_tab) = std::env::var("CHEBURNET_SCREENSHOT") {
@@ -1601,9 +1626,9 @@ impl eframe::App for CheburNetApp {
             if target_tab == "interactive"
                 && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F12))
             {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             } else if self.frame_count >= 3 && target_tab != "interactive" {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             }
             if target_tab != "interactive" {
                 ctx.request_repaint();
@@ -1663,10 +1688,10 @@ impl eframe::App for CheburNetApp {
             .exact_width(58.0)
             .show_separator_line(false)
             .frame(
-                egui::Frame::none()
+                egui::Frame::NONE
                     .fill(self.theme.bg)
                     .stroke(Stroke::NONE)
-                    .inner_margin(Margin::symmetric(6.0, 12.0)),
+                    .inner_margin(Margin::symmetric(6, 12)),
             )
             .show(ctx, |ui| {
                 ui.painter().vline(
@@ -1677,11 +1702,12 @@ impl eframe::App for CheburNetApp {
                 ui.vertical_centered(|ui| {
                     let (brand_rect, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
                     ui.painter()
-                        .rect_filled(brand_rect, Rounding::same(10.0), self.theme.accent);
+                        .rect_filled(brand_rect, CornerRadius::same(10), self.theme.accent);
                     ui.painter().rect_stroke(
                         brand_rect,
-                        Rounding::same(10.0),
+                        CornerRadius::same(10),
                         Stroke::new(1.0_f32, self.theme.accent),
+                        eframe::egui::StrokeKind::Middle,
                     );
                     DrawIcons::bolt(
                         ui.painter(),
@@ -1759,9 +1785,9 @@ impl eframe::App for CheburNetApp {
         // Main Content Area
         egui::CentralPanel::default()
             .frame(
-                egui::Frame::none()
+                egui::Frame::NONE
                     .fill(self.theme.bg)
-                    .inner_margin(Margin::same(20.0)),
+                    .inner_margin(Margin::same(20)),
             )
             .show(ctx, |ui| match self.active_tab {
                 NavTab::Dashboard => {
@@ -1770,6 +1796,7 @@ impl eframe::App for CheburNetApp {
                         .iter()
                         .find(|p| p.id == self.settings.selected_profile_id);
                     let mut connect_triggered = false;
+                    let mut unlock_kill_switch = false;
                     let mut server_clicked = false;
                     let mut zapret_triggered = false;
                     let mut copied_ip: Option<String> = None;
@@ -1799,6 +1826,7 @@ impl eframe::App for CheburNetApp {
                         self.external_ip.as_ref(),
                         self.is_checking_ip,
                         self.detected_xray.is_some(),
+                        self.kill_switch_active,
                         busy_msg,
                         has_err,
                         &mut self.settings.service_checks,
@@ -1807,6 +1835,7 @@ impl eframe::App for CheburNetApp {
                         &mut self.show_add_service,
                         &mut self.new_service_input,
                         || connect_triggered = true,
+                        || unlock_kill_switch = true,
                         || server_clicked = true,
                         || zapret_triggered = true,
                         |ip| copied_ip = Some(ip),
@@ -1816,6 +1845,11 @@ impl eframe::App for CheburNetApp {
 
                     if connect_triggered {
                         self.toggle_connection();
+                    }
+                    if unlock_kill_switch {
+                        disable_kill_switch_firewall();
+                        self.kill_switch_active = false;
+                        self.show_toast("Блокировка Kill Switch снята", false, None);
                     }
                     if server_clicked {
                         self.active_tab = NavTab::Servers;
@@ -2143,6 +2177,10 @@ impl eframe::App for CheburNetApp {
                         self.settings.vpn.kill_switch,
                         self.settings.xray_binary_path.clone(),
                     );
+                    if previous_network.2 && !self.settings.vpn.kill_switch {
+                        disable_kill_switch_firewall();
+                        self.kill_switch_active = false;
+                    }
                     if current_network != previous_network
                         && matches!(
                             self.connection_state,
@@ -2194,7 +2232,7 @@ impl eframe::App for CheburNetApp {
         }
     }
 
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+    fn on_exit(&mut self) {
         self.shutting_down.store(true, Ordering::Relaxed);
         self.connection_cancel.store(true, Ordering::Relaxed);
         self.zapret_test_cancel.store(true, Ordering::Relaxed);
@@ -2207,6 +2245,25 @@ impl eframe::App for CheburNetApp {
         let _ = ConfigManager::save_settings(&self.settings);
         let _ = ConfigManager::save_profiles(&self.profiles);
     }
+}
+
+fn window_recovery_size(viewport: &egui::ViewportInfo) -> Option<Vec2> {
+    if viewport.minimized == Some(true)
+        || viewport.maximized == Some(true)
+        || viewport.fullscreen == Some(true)
+    {
+        return None;
+    }
+    let current = viewport.inner_rect?.size();
+    let minimum = Vec2::from(CheburNetApp::MIN_WINDOW_SIZE);
+    let mut target = Vec2::from(CheburNetApp::DEFAULT_WINDOW_SIZE);
+    if let Some(monitor) = viewport.monitor_size {
+        if monitor.is_finite() && monitor.x > 0.0 && monitor.y > 0.0 {
+            target = target.min((monitor - Vec2::splat(48.0)).max(minimum));
+        }
+    }
+    // DPI transitions can round a valid size down by a fraction of a point.
+    (current.x + 1.0 < minimum.x || current.y + 1.0 < minimum.y).then_some(target)
 }
 
 fn nav_vector_button(
@@ -2249,7 +2306,7 @@ fn nav_vector_button(
         active_t,
     );
     if bg.a() > 2 {
-        painter.rect_filled(draw_rect, Rounding::same(9.0), bg);
+        painter.rect_filled(draw_rect, CornerRadius::same(9), bg);
     }
 
     if active_t > 0.05 {
@@ -2258,7 +2315,7 @@ fn nav_vector_button(
             Pos2::new(draw_rect.left() + 1.5, draw_rect.center().y),
             Vec2::new(3.0, bar_h),
         );
-        painter.rect_filled(bar, Rounding::same(1.5), theme.accent);
+        painter.rect_filled(bar, CornerRadius::same(2), theme.accent);
     }
 
     let color = lerp_color(
@@ -2277,6 +2334,24 @@ fn nav_vector_button(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repairs_a_tiny_restored_window_without_unminimizing_it() {
+        let mut window = egui::ViewportInfo {
+            inner_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(16.0, 30.0))),
+            minimized: Some(false),
+            monitor_size: Some(Vec2::new(1024.0, 700.0)),
+            ..Default::default()
+        };
+        assert_eq!(window_recovery_size(&window), Some(Vec2::new(560.0, 652.0)));
+        window.minimized = Some(true);
+        assert_eq!(window_recovery_size(&window), None);
+        window.minimized = Some(false);
+        window.inner_rect = Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(469.5, 600.0)));
+        assert_eq!(window_recovery_size(&window), None);
+        window.inner_rect = None;
+        assert_eq!(window_recovery_size(&window), None);
+    }
 
     #[test]
     fn model_changes_preserve_latest_selection_and_ignore_stale_results() {

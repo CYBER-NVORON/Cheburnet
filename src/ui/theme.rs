@@ -1,4 +1,4 @@
-use eframe::egui::{Color32, FontFamily, FontId, Margin, Rounding, Stroke, Style, Visuals};
+use eframe::egui::{Color32, CornerRadius, FontFamily, FontId, Margin, Stroke, Style, Visuals};
 
 pub struct Theme {
     pub bg: Color32,
@@ -79,28 +79,28 @@ impl Theme {
         visuals.extreme_bg_color = self.input_bg;
         visuals.faint_bg_color = self.surface;
         visuals.window_stroke = Stroke::new(1.0_f32, self.border);
-        visuals.window_rounding = Rounding::same(12.0);
-        visuals.menu_rounding = Rounding::same(10.0);
+        visuals.window_corner_radius = CornerRadius::same(12);
+        visuals.menu_corner_radius = CornerRadius::same(10);
 
         visuals.widgets.noninteractive.bg_fill = self.surface;
         visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, self.border);
         visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, self.text_muted);
-        visuals.widgets.noninteractive.rounding = Rounding::same(8.0);
+        visuals.widgets.noninteractive.corner_radius = CornerRadius::same(8);
 
         visuals.widgets.inactive.bg_fill = self.surface;
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, self.border);
         visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, self.text_muted);
-        visuals.widgets.inactive.rounding = Rounding::same(8.0);
+        visuals.widgets.inactive.corner_radius = CornerRadius::same(8);
 
         visuals.widgets.hovered.bg_fill = self.surface_hover;
         visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, self.border_hover);
         visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, self.text_main);
-        visuals.widgets.hovered.rounding = Rounding::same(8.0);
+        visuals.widgets.hovered.corner_radius = CornerRadius::same(8);
 
         visuals.widgets.active.bg_fill = self.surface_active;
         visuals.widgets.active.bg_stroke = Stroke::new(1.5_f32, self.accent);
         visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, self.text_main);
-        visuals.widgets.active.rounding = Rounding::same(8.0);
+        visuals.widgets.active.corner_radius = CornerRadius::same(8);
 
         visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(155, 138, 251, 110);
         visuals.selection.stroke = Stroke::new(1.0_f32, self.text_main);
@@ -109,7 +109,7 @@ impl Theme {
 
         let mut style: Style = (*ctx.style()).clone();
         style.spacing.item_spacing = eframe::egui::vec2(8.0, 8.0);
-        style.spacing.window_margin = Margin::same(14.0);
+        style.spacing.window_margin = Margin::same(14);
         style.spacing.button_padding = eframe::egui::vec2(12.0, 7.0);
         style.spacing.scroll.bar_width = 5.0;
         style.spacing.scroll.floating = true;
